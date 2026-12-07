@@ -711,7 +711,7 @@ def run_validator_processes(args, chunks, V, repos_of, faulty, lying, critical_o
     and every validator validates a block on its own replica (no shared result)."""
     if size % V:
         if rank == 0:
-            print(f"ERROR: with --validator-procs the number of MPI ranks ({size}) must be a multiple "
+            print(f"ERROR: the number of MPI ranks ({size}) must be a multiple "
                   f"of --validators ({V}); e.g. mpiexec -n {5 * V} for 5 clusters")
         comm.Abort(1)
     C = size // V
@@ -920,14 +920,13 @@ def main():
     ap.add_argument("--theta", type=float, default=2.0, help="risk threshold θ")
     ap.add_argument("--block-size", type=int, default=1, help="commits per block")
     ap.add_argument("--validators", type=int, default=30,
-                    help="validators per cluster; by default every MPI rank is one cluster with this many "
-                         "validator threads, with --validator-procs every validator is its own MPI rank")
+                    help="validators per cluster; every validator is its own MPI rank, so the number of ranks "
+                         "is clusters x validators")
     ap.add_argument("--round-size", type=int, default=8,
                     help="validators that vote in each 2PQC round; voting stops as soon as the "
                          "outcome is decided (more than half agree, or a majority is impossible)")
     ap.add_argument("--exec-workers", type=int, default=0,
-                    help="tests run in parallel per cluster (0 = CPU cores / clusters); "
-                         "with --validator-procs, per validator process (0 = 1)")
+                    help="tests each validator runs in parallel (0 = 1)")
     ap.add_argument("--critical-ops", default=".*", help="regex of critical function names (Check 1)")
     ap.add_argument("--test-timeout", type=int, default=300)
     ap.add_argument("--no-test-low", dest="test_low", action="store_false",
@@ -968,13 +967,11 @@ def main():
                          "tests; static-only = Checks 1-3 and 5 without running tests")
     ap.add_argument("--vote-delay-ms", type=float, default=0.0,
                     help="emulated network round-trip time added to every 2PQC vote message")
-    ap.add_argument("--validator-procs", action="store_true",
-                    help="run every validator as its own MPI process (ranks = clusters x validators); "
-                         "a cluster's processes are spread over the hosts, blocks, attestations and votes "
-                         "are MPI messages, and every validator validates on its own")
-    ap.add_argument("--no-vote-cache", action="store_true",
-                    help="ablation: every validator recomputes its own validation instead of sharing "
-                         "one result per distinct repository")
+    ap.add_argument("--validator-procs", dest="validator_procs", action="store_true", default=True,
+                    help=argparse.SUPPRESS)
+    ap.add_argument("--validator-threads", dest="validator_procs", action="store_false",
+                    help=argparse.SUPPRESS)
+    ap.add_argument("--no-vote-cache", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     critical_ops = re.compile(args.critical_ops)
     faulty = {int(x) for x in args.faulty_validators.split(",") if x.strip()}
